@@ -80,7 +80,10 @@ class ReviewConfig:
         return cls(
             provider=provider,
             rules=data.get("rules", []),
-            ignore_patterns=data.get("ignore_patterns", cls.ignore_patterns),
+            ignore_patterns=data.get("ignore_patterns", [
+                "*.lock", "*.min.js", "*.min.css", "package-lock.json",
+                "yarn.lock", "Cargo.lock", "poetry.lock",
+            ]),
             max_file_size=data.get("max_file_size", 100_000),
             severity_threshold=data.get("severity_threshold", "suggestion"),
         )

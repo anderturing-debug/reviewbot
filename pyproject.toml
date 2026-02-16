@@ -56,6 +56,9 @@ Homepage = "https://github.com/anderturing-debug/reviewbot"
 Repository = "https://github.com/anderturing-debug/reviewbot"
 Issues = "https://github.com/anderturing-debug/reviewbot/issues"
 
+[tool.hatch.build.targets.wheel]
+packages = ["reviewbot"]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100

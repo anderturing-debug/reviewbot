@@ -45,8 +45,14 @@ def print_review(result: ReviewResult) -> None:
         by_severity.setdefault(comment.severity, []).append(comment)
 
     # Stats
+    severity_emojis = {
+        Severity.CRITICAL: "🔴",
+        Severity.WARNING: "🟡",
+        Severity.SUGGESTION: "🔵",
+        Severity.NITPICK: "⚪",
+    }
     stats = " | ".join(
-        f"{sev.severity_emoji} {len(comments)} {sev.value}"
+        f"{severity_emojis[sev]} {len(comments)} {sev.value}"
         for sev, comments in sorted(by_severity.items(), key=lambda x: list(Severity).index(x[0]))
     )
     console.print(f"Found [bold]{len(result.comments)}[/bold] issues: {stats}\n")
@@ -66,7 +72,7 @@ def print_review(result: ReviewResult) -> None:
             line_str = f"{comment.line}-{comment.end_line}"
 
         table.add_row(
-            Text(comment.severity_emoji),
+            Text(severity_emojis.get(comment.severity, "⚪")),
             comment.file,
             line_str,
             Text(comment.comment, style=style),

@@ -44,6 +44,61 @@ def _collect_files(path: Path) -> list[str]:
     return files
 
 
+def _try_parse_json(text: str) -> dict | None:
+    """Try to parse JSON, with fallback repair for common LLM issues."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+
+    # Try to extract JSON object from text
+    start = text.find("{")
+    end = text.rfind("}") + 1
+    if start >= 0 and end > start:
+        fragment = text[start:end]
+        try:
+            return json.loads(fragment)
+        except json.JSONDecodeError:
+            pass
+
+        # Repair: fix unescaped newlines in strings, control chars
+        import re
+        # Remove control characters except \n and \t
+        cleaned = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', fragment)
+        try:
+            return json.loads(cleaned)
+        except json.JSONDecodeError:
+            pass
+
+        # Last resort: try to extract individual comment objects via regex
+        try:
+            summary_match = re.search(r'"summary"\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned)
+            summary = summary_match.group(1) if summary_match else "Review completed"
+
+            comments = []
+            # Find comment blocks
+            comment_pattern = re.compile(
+                r'\{\s*"file"\s*:\s*"(?P<file>[^"]*)"'
+                r'.*?"line"\s*:\s*(?P<line>\d+)'
+                r'.*?"severity"\s*:\s*"(?P<severity>[^"]*)"'
+                r'.*?"comment"\s*:\s*"(?P<comment>(?:[^"\\]|\\.)*)"',
+                re.DOTALL
+            )
+            for m in comment_pattern.finditer(cleaned):
+                comments.append({
+                    "file": m.group("file"),
+                    "line": int(m.group("line")),
+                    "severity": m.group("severity"),
+                    "comment": m.group("comment"),
+                })
+            if comments or summary:
+                return {"summary": summary, "comments": comments}
+        except Exception:
+            pass
+
+    return None
+
+
 def _parse_review_response(raw: str) -> ReviewResult:
     """Parse the AI's JSON response into a ReviewResult."""
     # Strip markdown code fences if present
@@ -55,25 +110,12 @@ def _parse_review_response(raw: str) -> ReviewResult:
             lines = lines[:-1]
         text = "\n".join(lines)
 
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        # Try to find JSON in the response
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        if start >= 0 and end > start:
-            try:
-                data = json.loads(text[start:end])
-            except json.JSONDecodeError:
-                return ReviewResult(
-                    comments=[],
-                    summary=f"Failed to parse AI response. Raw output:\n{raw[:500]}",
-                )
-        else:
-            return ReviewResult(
-                comments=[],
-                summary=f"Failed to parse AI response. Raw output:\n{raw[:500]}",
-            )
+    data = _try_parse_json(text)
+    if data is None:
+        return ReviewResult(
+            comments=[],
+            summary=f"Failed to parse AI response. Raw output:\n{raw[:500]}",
+        )
 
     comments: list[ReviewComment] = []
     for c in data.get("comments", []):
