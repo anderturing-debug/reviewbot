@@ -1,0 +1,37 @@
+name: 'reviewbot'
+description: 'AI-powered code review that understands your codebase. Uses tree-sitter for real code analysis.'
+author: 'Ander Turing'
+
+branding:
+  icon: 'eye'
+  color: 'blue'
+
+inputs:
+  provider:
+    description: 'AI provider (anthropic, openai, ollama)'
+    default: 'anthropic'
+  api-key:
+    description: 'API key for the AI provider'
+    required: true
+  model:
+    description: 'Model to use (defaults to provider best)'
+    required: false
+  github-token:
+    description: 'GitHub token for posting reviews'
+    default: ${{ github.token }}
+  rules:
+    description: 'Path to custom rules file (.reviewbot.yaml)'
+    required: false
+  severity:
+    description: 'Minimum severity to report (critical, warning, suggestion, nitpick)'
+    default: 'suggestion'
+
+runs:
+  using: 'docker'
+  image: 'Dockerfile'
+  env:
+    REVIEWBOT_PROVIDER: ${{ inputs.provider }}
+    REVIEWBOT_API_KEY: ${{ inputs.api-key }}
+    REVIEWBOT_MODEL: ${{ inputs.model }}
+    GITHUB_TOKEN: ${{ inputs.github-token }}
+    REVIEWBOT_SEVERITY: ${{ inputs.severity }}
